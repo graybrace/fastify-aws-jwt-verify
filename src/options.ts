@@ -16,6 +16,35 @@ export type FastifyAwsJwtVerifyOptions = (CognitoJwtVerifierProperties | Fastify
     tokenProvider: TokenProvider
 }
 
+export type FastifyAwsJwtVerifyOverrides = Partial<CognitoJwtVerifierProperties & FastifyMultiPoolCognitoOptions & {
+    tokenProvider: TokenProvider
+}>
+
+/**
+ * Apply overrides to the base plugin options. With multiple user pools, fields
+ * such as groups and clientId only take effect within each pool, so they must
+ * be applied there: set alongside the pools they would be silently ignored.
+ */
+export const overrideOptions = (
+    base: FastifyAwsJwtVerifyOptions,
+    { pools: poolsOverride, tokenProvider = base.tokenProvider, ...overrides }: FastifyAwsJwtVerifyOverrides = {}
+): FastifyAwsJwtVerifyOptions => {
+    const pools = poolsOverride ?? (isMulti(base) ? base.pools : undefined)
+    if (!pools) {
+        return { ...base, ...overrides, tokenProvider } as FastifyAwsJwtVerifyOptions
+    }
+    if (overrides.userPoolId && !poolsOverride) {
+        // Replace the base pools with a single one, which must be fully specified
+        const single = { ...overrides, tokenProvider } as FastifyAwsJwtVerifyOptions
+        verifyOptions(single)
+        return single
+    }
+    return {
+        pools: pools.map(pool => ({ ...pool, ...overrides }) as CognitoJwtVerifierMultiProperties),
+        tokenProvider
+    }
+}
+
 export const verifyOptions = ({ tokenProvider, ...options }: FastifyAwsJwtVerifyOptions) => {
     if (!tokenProvider) {
         throw new Error('tokenProvider is required')

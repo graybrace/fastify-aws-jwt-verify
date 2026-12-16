@@ -23,12 +23,15 @@ Accept the `FastifyRequest` object and return the extracted `string` token, e.g.
 ```typescript
 await fastify.register(FastifyAwsJwtVerify, {
   tokenProvider: req => {
-    if ('X-Auth-Token' in req.headers) {
-      return req.headers['X-Auth-Token']
-    } else {
+    // Node.js lowercases incoming header names
+    const token = req.headers['x-auth-token']
+    if (typeof token !== 'string') {
       throw new Unauthorized("Missing 'X-Auth-Token' header")
     }
+    return token
   },
+  clientId: 'app-client-id',
+  tokenUse: 'access',
   userPoolId: 'user-pool-id'
 })
 ```
@@ -81,7 +84,7 @@ If no options provided, requires authorization based on the options provided at 
 ```typescript
 fastify.addHook('onRequest', fastify.auth.require())
 ```
-If any option is provided, it overrides the corresponding option in the base plugin configuration options. (*Note: Providing the `pools` field here overrides the entire `pools` field in the base options.*)
+If any option is provided, it overrides the corresponding option in the base plugin configuration options. (*Note: Providing the `pools` field here overrides the entire `pools` field in the base options. With multiple user pools, other options such as `groups` and `clientId` are applied to every pool.*)
 ```typescript
 fastify.addHook('onRequest', fastify.auth.require({
   groups: [ 'Administrators', 'Moderators' ]
@@ -118,16 +121,19 @@ Upon successful JWT verification, the request is decorated with the decoded user
 fastify.post('/item', {
   onRequest: fastify.auth.groups('Administrators')
 }, req => {
-  fastify.log.info(`User: ${req.user}`)
+  fastify.log.info(`User: ${req.user.sub}`)
   // Add item
 })
 ```
 
 ## Example
 ```typescript
+import Fastify from 'fastify'
+import FastifyAwsJwtVerify from 'fastify-aws-jwt-verify'
+
 const fastify = Fastify()
 
-await fastify.register(fp(fastifyAwsJwtVerifyPlugin), {
+await fastify.register(FastifyAwsJwtVerify, {
     clientId: 'app-client-1',
     tokenProvider: 'Bearer',
     tokenUse: 'access',

@@ -1,11 +1,13 @@
 import {
+    FetchError,
+    JwksValidationError,
     JwtExpiredError,
     JwtInvalidClaimError,
     JwtNotBeforeError,
     JwtParseError,
     ParameterValidationError
 } from "aws-jwt-verify/error";
-import { Forbidden, InternalServerError, Unauthorized } from "http-errors";
+import { Forbidden, InternalServerError, ServiceUnavailable, Unauthorized } from "http-errors";
 import { handleError } from "./errors";
 
 test('ParameterValidationError throws generic error', () => {
@@ -42,4 +44,16 @@ test('generic error throws Unauthorized', () => {
 test('non-error re-throws', () => {
     expect(() => handleError('abc'))
         .toThrow('abc')
+})
+
+test.each([
+    new FetchError('https://example.com', 'connection refused'),
+    new JwksValidationError('bad keys')
+])('signing key failure throws generic ServiceUnavailable: %s', err => {
+    expect(() => handleError(err)).toThrow(new ServiceUnavailable('Unable to check access to resource'))
+})
+
+test('unknown issuer throws Unauthorized', () => {
+    expect(() => handleError(new ParameterValidationError('issuer not configured: other')))
+        .toThrow(new Unauthorized('JWT token issuer not allowed'))
 })

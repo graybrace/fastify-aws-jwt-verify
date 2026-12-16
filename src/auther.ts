@@ -1,16 +1,13 @@
+import { JwksCache } from "aws-jwt-verify/jwk";
 import { FastifyRequest } from "fastify";
-import { FastifyAwsJwtVerifyOptions, isMulti } from "./options";
+import { FastifyAwsJwtVerifyOptions } from "./options";
 import { getToken } from "./token";
-import { verify, verifyMulti } from "./verify";
+import { createVerify } from "./verify";
 
-const authenticateAndAuthorize = async(req: FastifyRequest, options: FastifyAwsJwtVerifyOptions) => {
-    const token = getToken(req, options.tokenProvider)
-    return isMulti(options) ? verifyMulti(token, options.pools) : verify(token, options)
-}
-
-export const createAuther = (options: FastifyAwsJwtVerifyOptions) => {
+export const createAuther = (options: FastifyAwsJwtVerifyOptions, jwksCache: JwksCache) => {
+    const verify = createVerify(options, jwksCache)
     return async(req: FastifyRequest) => {
-        req.user = await authenticateAndAuthorize(req, options)
+        req.user = await verify(getToken(req, options.tokenProvider))
     }
 }
 

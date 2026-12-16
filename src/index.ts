@@ -1,8 +1,8 @@
-import { CognitoIdOrAccessTokenPayload } from "aws-jwt-verify/jwt-model";
 import fp from "fastify-plugin";
 import { Auther } from "./auther";
-import { FastifyAwsJwtVerifyOptions } from "./options";
+import { FastifyAwsJwtVerifyOverrides } from "./options";
 import { fastifyAwsJwtVerifyPlugin } from "./plugin";
+import { UserPayload } from "./verify";
 
 declare module 'fastify' {
     interface FastifyInstance {
@@ -11,9 +11,10 @@ declare module 'fastify' {
              * Create handler that verifies the JWT token before continuing.
              * If options is provided, any set fields override the same base
              * plugin configuration fields. If omitted, the base configuration
-             * is used as-is.
+             * is used as-is. With multiple user pools, fields other than
+             * pools and userPoolId are applied to every pool.
              */
-            require: (options?: Partial<FastifyAwsJwtVerifyOptions>) => Auther
+            require: (options?: FastifyAwsJwtVerifyOverrides) => Auther
 
             /**
              * Create handler that verifies the JWT token before continuing,
@@ -37,7 +38,7 @@ declare module 'fastify' {
         /**
          * User payload extracted during JWT verification, if successful
          */
-        user: CognitoIdOrAccessTokenPayload<unknown, unknown>
+        user: UserPayload
     }
 }
 

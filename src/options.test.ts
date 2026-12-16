@@ -1,9 +1,10 @@
 import { CognitoVerifyProperties } from "aws-jwt-verify/cognito-verifier";
-import { FastifyAwsJwtVerifyOptions, verifyOptions } from "./options";
+import { FastifyAwsJwtVerifyOptions, overrideOptions, verifyOptions } from "./options";
 
 // Simple wrapper just to make testing a return value possible for simpler tests
-const testVerifyOptions = (options: FastifyAwsJwtVerifyOptions) => {
-    verifyOptions(options)
+// Accepts anything, since callers without type checking can pass invalid options
+const testVerifyOptions = (options: unknown) => {
+    verifyOptions(options as FastifyAwsJwtVerifyOptions)
     return true
 }
 
@@ -110,4 +111,38 @@ test('pools with good user pools returns', () => {
             }
         ]
     })).toBe(true)
+})
+
+const pool = (userPoolId: string) => ({ userPoolId, ...GOOD_USER_POOL })
+const GOOD_MULTI_OPTIONS: FastifyAwsJwtVerifyOptions = {
+    tokenProvider: 'Bearer',
+    pools: [ pool('1'), pool('2') ]
+}
+
+test('overrides apply to a single user pool', () => {
+    expect(overrideOptions(GOOD_SINGLE_OPTIONS, { groups: ['a'] }))
+        .toEqual({ ...GOOD_SINGLE_OPTIONS, groups: ['a'] })
+})
+
+test('overrides apply to every base pool', () => {
+    expect(overrideOptions(GOOD_MULTI_OPTIONS, { groups: ['a'] })).toEqual({
+        tokenProvider: 'Bearer',
+        pools: [ { ...pool('1'), groups: ['a'] }, { ...pool('2'), groups: ['a'] } ]
+    })
+})
+
+test('overrides apply to replacement pools without leaking base fields', () => {
+    expect(overrideOptions({ ...GOOD_SINGLE_OPTIONS, clientId: 'base' }, { pools: [ pool('3'), pool('4') ], groups: 'a' })).toEqual({
+        tokenProvider: 'Bearer',
+        pools: [ { ...pool('3'), groups: 'a' }, { ...pool('4'), groups: 'a' } ]
+    })
+})
+
+test('userPoolId override replaces base pools', () => {
+    expect(overrideOptions(GOOD_MULTI_OPTIONS, pool('3'))).toEqual({ ...pool('3'), tokenProvider: 'Bearer' })
+})
+
+test('incomplete userPoolId override of base pools throws', () => {
+    expect(() => overrideOptions(GOOD_MULTI_OPTIONS, { userPoolId: '3' }))
+        .toThrow('clientId must be specified or explicitly null')
 })
